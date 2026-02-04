@@ -1,8 +1,7 @@
 import streamlit as st
 import pdfplumber, docx, json, datetime
 from risk_engine import analyze_contract
-
-st.set_page_config(page_title="Contract Risk Analysis Bot")
+from fpdf import FPDF
 
 st.title("📄 Contract Analysis & Risk Assessment Bot")
 
@@ -17,6 +16,26 @@ def extract_text(file):
         return " ".join(p.text for p in doc.paragraphs)
     else:
         return file.read().decode("utf-8")
+
+def generate_pdf_report(result):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", size=12)
+
+    pdf.cell(0,10,"Contract Analysis Report",ln=True)
+    pdf.cell(0,10,f"Total Clauses: {result['total_clauses']}",ln=True)
+    pdf.cell(0,10,f"High Risk Clauses: {result['high_risk']}",ln=True)
+    pdf.cell(0,10,f"Risk Score: {result['risk_score']}",ln=True)
+    pdf.ln(5)
+
+    for c in result["flagged_clauses"]:
+        pdf.multi_cell(0,8,f"Clause: {c['clause']}")
+        pdf.multi_cell(0,8,f"Explanation: {c['explanation']}")
+        pdf.ln(2)
+
+    pdf.output("contract_report.pdf")
+    return "contract_report.pdf"
+
 
 if uploaded_file:
     text = extract_text(uploaded_file)
@@ -34,6 +53,17 @@ if uploaded_file:
         st.markdown(f"Explanation: {c['explanation']}")
         st.markdown("---")
 
+    # Generate PDF
+    report_file = generate_pdf_report(result)
+
+    with open(report_file, "rb") as f:
+        st.download_button(
+            label="📥 Download PDF Report",
+            data=f,
+            file_name="contract_report.pdf",
+            mime="application/pdf"
+        )
+
     log = {
         "filename": uploaded_file.name,
         "risk_score": result["risk_score"],
@@ -45,3 +75,4 @@ if uploaded_file:
         f.write("\n")
 
     st.success("Audit log saved successfully!")
+
